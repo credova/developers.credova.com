@@ -227,7 +227,7 @@ When the processor takes longer to respond, you will receive a `202` with `statu
 
 #### Handling Declines
 
-If the card is declined, the intent returns to `requires_confirmation` and the `last_payment_error` field is populated with the decline reason. You can attach a new payment method and re-confirm the same intent — no need to create a new one:
+If the card is declined, the `last_payment_error` field is populated with the decline reason. After a `soft` decline, the intent returns to `requires_confirmation`. After a `hard` decline, it moves to `requires_payment_method`. You can attach a new payment method and re-confirm the same intent — no need to create a new one:
 
 ```json showLineNumbers title="Declined Payment Intent"
 {

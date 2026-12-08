@@ -87,10 +87,12 @@ flowchart TB
     RPM -- "update (attach payment method)" --> RC
     RC -- "confirm (sync success)" --> SUCCEEDED["SUCCEEDED"]
     RC -- "confirm (async)" --> PROCESSING["PROCESSING"]
-    RC -- "confirm (decline)" --> RC
+    RC -- "confirm (soft decline)" --> RC
+    RC -- "confirm (hard decline)" --> RPM
     RC -- "confirm (manual capture)" --> RCAP["REQUIRES_CAPTURE"]
     PROCESSING -- "processor accepted" --> SUCCEEDED
-    PROCESSING -- "processor declined" --> RC
+    PROCESSING -- "processor declined (soft)" --> RC
+    PROCESSING -- "processor declined (hard)" --> RPM
     RCAP -- "capture" --> SUCCEEDED
     RCAP -- "partial capture (is_final: false)" --> RCAP
     RCAP -- "auth expires (7 days)" --> CANCELED["CANCELED"]
@@ -114,8 +116,8 @@ flowchart TB
 
 | Status | Description |
 |---|---|
-| `requires_payment_method` | The intent was created without a payment method. Call [Update Payment Intent](/api/financial/update-payment-intent) to attach a card or bank account. |
-| `requires_confirmation` | A payment method is attached and the intent is ready to confirm. This is also the state the intent returns to after a decline — attach a new payment method and re-confirm the same intent. |
+| `requires_payment_method` | The intent was created without a payment method, or a `hard` decline removed it. Call [Update Payment Intent](/api/financial/update-payment-intent) to attach a card or bank account. |
+| `requires_confirmation` | A payment method is attached and the intent is ready to confirm. This is also the state the intent returns to after a `soft` decline. Confirm again, or attach a new payment method. |
 | `processing` | The charge was submitted to the processor and the response is pending. Subscribe to the `payment_intent:update` webhook to receive the final outcome. |
 | `requires_capture` | The card was authorized with `capture_method: manual`. The authorization holds funds for up to 7 days. Call [Capture Payment Intent](/api/financial/capture-payment-intent) to complete the charge. With partial captures, the intent stays `requires_capture` while the underlying payment reports `partially_captured`, until a final capture or a release closes the authorization. See [Multiple partial captures](/guides/payments/authorize-and-capture-payments#multiple-partial-captures). |
 | `succeeded` | The charge was accepted. `payment_id` is populated with the resulting `Payment` record. Terminal state. |
@@ -140,7 +142,7 @@ API errors follow the [RFC 7807 Problem Details](/api/errors) format. The most r
 
 ### Payment declines
 
-When the processor declines a charge, the intent returns to `requires_confirmation` status rather than moving to a terminal error state. The `last_payment_error` field is populated with the decline reason:
+When the processor declines a charge, the intent does not move to a terminal error state. After a `soft` decline, the intent keeps the payment method and returns to `requires_confirmation`. After a `hard` decline, the intent removes the payment method and moves to `requires_payment_method`. The `last_payment_error` field is populated with the decline reason:
 
 ```json showLineNumbers title="Declined Payment Intent"
 {
@@ -148,7 +150,7 @@ When the processor declines a charge, the intent returns to `requires_confirmati
   "account_id": "acc_B518niGwGYKzig6vtrRVZGGGV",
   "environment": "test",
   // highlight-next-line
-  "status": "requires_confirmation",
+  "status": "requires_payment_method",
   // highlight-next-line
   "last_payment_error": {
     // highlight-next-line

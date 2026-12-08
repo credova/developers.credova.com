@@ -13,8 +13,9 @@ A payment, payout or refund can fail when you create it, or later when the bank 
 
 | Object | Failed status | Fields |
 |---|---|---|
-| [Payment Intent](/concepts/payment-intents) | `requires_confirmation` after a declined confirm | `last_payment_error.code`, `last_payment_error.decline_code`, `last_payment_error.decline_category`, `last_payment_error.message`, `last_payment_error.network_response` |
-| Payment (`POST /payments`) | `declined`, `rejected` | `decline_code`, `declined_reason`, `network_response` |
+| [Payment Intent](/concepts/payment-intents) | `requires_confirmation` after a `soft` decline, `requires_payment_method` after a `hard` decline | `last_payment_error.code`, `last_payment_error.decline_code`, `last_payment_error.decline_category`, `last_payment_error.message`, `last_payment_error.network_response` |
+| Payment (`POST /payments`) | `declined` | `decline_code`, `declined_reason`, `network_response` |
+| Payment (`POST /payments`) blocked by Credova risk checks | `rejected` | `declined_reason` |
 | Payout | `declined` | `decline_code`, `declined_reason`, `network_response` |
 | Refund | `declined` | `decline_code`, `declined_reason`, `network_response` |
 
@@ -36,7 +37,7 @@ A Payment Intent that fails looks like this:
       "ach_return_description": null,
       "ach_correction_code": null,
       "iso_response_code": null,
-      "merchant_advice_code": "02",
+      "merchant_advice_code": null,
       "issuer_message": "Insufficient funds"
     }
   },
@@ -82,8 +83,8 @@ A declined payment, payout or refund looks like this:
 
 `decline_category` tells you if a retry can succeed:
 
-- `soft`: the decline can clear. Retry later, or ask the customer to fix the detail.
-- `hard`: the same card will fail again. Ask for another payment method, or stop.
+- `soft`: the decline can clear. Retry later, or ask the customer to fix the detail. A Payment Intent keeps the payment method and stays in `requires_confirmation`.
+- `hard`: the same card will fail again. Ask for another payment method, or stop. A Payment Intent removes the payment method and moves to `requires_payment_method`.
 
 | `decline_code` | Meaning | Category | What to do |
 |---|---|---|---|
@@ -93,8 +94,7 @@ A declined payment, payout or refund looks like this:
 | `do_not_honor` | The issuer declined and gave no reason. | `hard` | Ask for another card. |
 | `generic_decline` | The card was declined and no specific reason is available. | `hard` | Ask for another card. |
 | `call_issuer` | The issuer wants the cardholder to contact them. | `hard` | Ask the customer to call their bank, or use another card. |
-| `fraud` | The issuer suspects fraud. | `hard` | Do not retry. |
-| `risk_declined` | Credova risk checks blocked the payment. | `hard` | Do not retry. |
+| `fraud` | The issuer suspects fraud, or Credova risk checks blocked the payment. | `hard` | Do not retry. |
 | `lost_card` | The card is reported lost. | `hard` | Do not retry. |
 | `stolen_card` | The card is reported stolen. | `hard` | Do not retry. |
 | `pickup_card` | The issuer asks to keep the card, for example because it is lost or stolen. | `hard` | Do not retry. |
@@ -120,6 +120,8 @@ A declined payment, payout or refund looks like this:
 
 `network_response` holds the codes that the card network or the ACH network sent. These codes follow network standards. Each field is `null` when the network did not send it.
 
+For card payments, `issuer_message` is usually the only field with a value. The other fields are almost always `null`.
+
 | Field | Format | Description |
 |---|---|---|
 | `ach_return_code` | `R01` to `R85` | The NACHA return code. See [ACH return codes](#ach-return-codes). |
@@ -127,7 +129,7 @@ A declined payment, payout or refund looks like this:
 | `ach_correction_code` | `C01` to `C13` | A NACHA Notification of Change. See [Notifications of change](#notifications-of-change). |
 | `iso_response_code` | Two characters, for example `05` or `51` | The ISO 8583 response code from the issuer. Usually `null` for card payments. |
 | `merchant_advice_code` | Two digits | The Mastercard Merchant Advice Code. See [Merchant advice codes](#merchant-advice-codes). |
-| `issuer_message` | Text | Free text from the issuer. It has no fixed format. Use it for support, not in your code. |
+| `issuer_message` | Text | Free text from the issuer. It has no fixed format. Use it for support, not in your code. It is empty when Credova risk checks block the payment. |
 
 ### Merchant advice codes
 
@@ -167,6 +169,7 @@ The return window is the time the receiving bank has to send the return, counted
 | `R23` | Credit Entry Refused by Receiver | 2 banking days | No change | Payouts only. Contact the recipient. |
 | `R24` | Duplicate Entry | 2 banking days | No change | Check for the original payment. |
 | `R29` | Corporate Customer Advises Not Authorized | 2 banking days | No change | Do not retry. Contact the customer. |
+| `R31` | Permissible Return Entry (CCD and CTX only) | Not fixed | No change | Contact the customer before you retry. |
 
 After a return that sets the bank account to `closed` or `invalid`, a new payment or payout with that bank account returns `400`. See [Bank Accounts](/concepts/bank-accounts#statuses).
 
@@ -209,6 +212,7 @@ A payout can also be returned after it shows `succeeded`. This is rare. When it 
 - Retry a `soft` decline only after the cause can change. For example, wait a day after `insufficient_funds`, or ask the customer to correct the CVC.
 - Do not retry a `hard` decline on the same card. Ask for another payment method.
 - Card networks limit retries on a declined card, and can charge fees when you go over the limit. Follow `merchant_advice_code` when it is present.
+- A retry after these `hard` codes can cost a network fee: `closed_account`, `incorrect_number`, `lost_card`, `stolen_card`, `transaction_not_allowed` and `revocation_of_authorization`.
 - With Payment Intents, you can attach a new payment method and confirm the same intent again. See [Payment Intents](/concepts/payment-intents#payment-declines).
 
 **ACH returns**
@@ -216,6 +220,10 @@ A payout can also be returned after it shows `succeeded`. This is rare. When it 
 - After `R01` or `R09`, NACHA lets you send the same debit again up to 2 more times, within 180 days of the original settlement date.
 - After an unauthorized return (`R05`, `R07`, `R10`, `R29`), do not debit the account again until the customer gives a new authorization.
 - After a return that closes or invalidates the bank account, collect a new bank account.
+
+## Card verification results
+
+A card check can fail while the payment succeeds, for example a wrong postal code or CVC. These results are not declines. See [Verify Cards](/guides/payments/verify-cards) for `verification.result`, `avs_code` and `cvv2_reply`.
 
 ## Test declines
 
