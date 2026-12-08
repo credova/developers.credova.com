@@ -175,7 +175,7 @@ After a return that sets the bank account to `closed` or `invalid`, a new paymen
 
 ### Notifications of change
 
-A Notification of Change (NOC) is not a failure. The receiving bank tells you that a detail of the bank account is wrong. The API does not show NOCs on succeeded payments yet. Today, `ach_correction_code` has a value only on a declined Payment Intent attempt.
+A Notification of Change (NOC) is not a failure. The receiving bank tells you that a detail of the bank account is wrong. The API does not show NOCs on succeeded payments yet. Update the stored detail before the next debit or payout. Today, `ach_correction_code` has a value only on a declined Payment Intent attempt.
 
 | `ach_correction_code` | Meaning |
 |---|---|
