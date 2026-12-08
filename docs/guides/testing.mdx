@@ -47,18 +47,20 @@ The following card numbers can be used for testing your integration while in `Te
 
 ### Declined payments
 
-| Decline Reason     | Number             | Payment Status |
-|--------------------|--------------------|----------------|
-| Decline            | `4000000000000002` | `declined`     |
-| Insufficient Funds | `4000000000009995` | `declined`     |
-| Lost/Stolen        | `4000000000009987` | `declined`     |
+See [Declines](/api/declines) for every `decline_code` value.
+
+| Decline Reason     | Number             | Payment Status | `decline_code`       |
+|--------------------|--------------------|----------------|----------------------|
+| Decline            | `4000000000000002` | `declined`     | `generic_decline`    |
+| Insufficient Funds | `4000000000009995` | `declined`     | `insufficient_funds` |
+| Lost/Stolen        | `4000000000009987` | `declined`     | `lost_card`          |
 
 ### Declined payouts
 
-| Decline Reason     | Number             | Payment Status |
-|--------------------|--------------------|----------------|
-| Decline            | `4000000000000002` | `declined`     |
-| Lost/Stolen        | `4000000000009987` | `declined`     |
+| Decline Reason     | Number             | Payment Status | `decline_code`       |
+|--------------------|--------------------|----------------|----------------------|
+| Decline            | `4000000000000002` | `declined`     | `generic_decline`    |
+| Lost/Stolen        | `4000000000009987` | `declined`     | `lost_card`          |
 
 ### Declined payments during capture
 
@@ -109,7 +111,9 @@ The following bank accounts can be used for testing your integration while in `T
 a `payment:update` [Webhook](/concepts/webhooks) will be sent with the payment in the `entity` of the payload. For payouts, the payout status will be updated and
 a `payout:update` [Webhook](/concepts/webhooks) will be sent with the payout in the `entity` of the payload.
 
-| Routing     | Number         | Payment Status | Decline Reason                 |
+Test bank accounts set `declined_reason` only. See [Declines](/api/declines#ach-return-codes) for the ACH return codes you receive in `Production`.
+
+| Routing     | Number         | Payment Status | `declined_reason`              |
 |-------------|----------------|----------------|--------------------------------|
 | `110000000` | `000123456789` | `succeeded`    | N/A                            |
 | `110000000` | `000111111113` | `declined`     | Account Closed                 |

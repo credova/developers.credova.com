@@ -367,6 +367,8 @@ The payout's `status` is `pending` immediately after creation, and the response'
 
 If a payout is declined, the response's `declined_reason` will contain the reason available at the time of the decline. When the receiving bank returns the payout, `declined_reason` contains the ACH return code and its description, for example `R03 - No Account/Unable to Locate Account`. The linked bank account's `status` may also change as a result of the decline. See [Bank Accounts](/concepts/bank-accounts#statuses).
 
+See [Declines](/api/declines) for return codes and late returns.
+
 ## Conclusion
 
 Now that we have sent a payout to a bank account, we may need to cancel it or view information about it.

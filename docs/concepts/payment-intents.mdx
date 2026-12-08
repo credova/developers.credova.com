@@ -38,7 +38,7 @@ For step-by-step implementation, see the [Accept Card Payments](/guides/payments
 | `capture_method` | `automatic` (default) or `manual`. |
 | `payment_method` | The attached card or bank account. `null` if not yet provided. |
 | `payment_id` | ID of the resulting `Payment` record. Populated once `succeeded`. Prefix: `pmt_`. |
-| `last_payment_error` | Populated when a confirm attempt is declined. Contains `code` and `message`. |
+| `last_payment_error` | Populated when a confirm attempt is declined. Contains `code`, `decline_code`, `decline_category`, `message` and `network_response`. See [Declines](/api/declines). |
 | `expires_date` | ISO 8601 timestamp after which the intent auto-cancels. |
 | `created_date` | ISO 8601 timestamp. |
 | `modified_date` | ISO 8601 timestamp. |
@@ -153,7 +153,10 @@ When the processor declines a charge, the intent returns to `requires_confirmati
   "last_payment_error": {
     // highlight-next-line
     "code": "card_declined",
-    "message": "Your card was declined."
+    "decline_code": "do_not_honor",
+    "decline_category": "hard",
+    "message": "Your card was declined.",
+    "network_response": null
   },
   "amount": 1000,
   "currency": "USD",
@@ -163,16 +166,7 @@ When the processor declines a charge, the intent returns to `requires_confirmati
 }
 ```
 
-You can attach a different payment method to the same intent and re-confirm — no need to create a new intent. Common `last_payment_error.code` values:
-
-| Code | Description |
-|---|---|
-| `card_declined` | General decline from the issuing bank. |
-| `insufficient_funds` | Card has insufficient funds. |
-| `expired_card` | Card expiration date has passed. |
-| `incorrect_cvc` | CVC verification failed. |
-| `do_not_honor` | Issuer declined without a specific reason. |
-| `ach_debit_declined` | The bank declined the ACH debit from the attached bank account. |
+You can attach a different payment method to the same intent and re-confirm — no need to create a new intent. See [Declines](/api/declines) for every `code` and `decline_code` value and what to do.
 
 ## Webhooks
 

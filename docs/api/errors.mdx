@@ -46,3 +46,5 @@ In general, errors are returned with a response body that conforms to the
 | `409`      | Conflict with the current state of the request entity            |
 | `422`      | Request does not satisfy requirements for processing             |
 | `500`      | Something went wrong on Credova's side                      |
+
+A declined payment, payout or refund is not an HTTP error. The API returns `2xx` with a `declined` status. See [Declines](/api/declines) for decline codes and ACH return codes.

@@ -227,7 +227,7 @@ When the processor takes longer to respond, you will receive a `202` with `statu
 
 #### Handling Declines
 
-If the card is hard-declined, the intent returns to `requires_confirmation` and the `last_payment_error` field is populated with the decline reason. You can attach a new payment method and re-confirm the same intent — no need to create a new one:
+If the card is declined, the intent returns to `requires_confirmation` and the `last_payment_error` field is populated with the decline reason. You can attach a new payment method and re-confirm the same intent — no need to create a new one:
 
 ```json showLineNumbers title="Declined Payment Intent"
 {
@@ -237,11 +237,15 @@ If the card is hard-declined, the intent returns to `requires_confirmation` and 
   // highlight-next-line
   "last_payment_error": {
     "code": "card_declined",
-    "message": "Your card was declined."
+    "decline_code": "insufficient_funds",
+    "decline_category": "soft",
+    "message": "Your card has insufficient funds."
   },
   ...
 }
 ```
+
+See [Declines](/api/declines) for every `decline_code` value and what to do.
 
   </TabItem>
   <TabItem value="legacy" label="Legacy">
@@ -348,6 +352,10 @@ Given the above example, you should see a payment result similar to:
   "modified_at": "2024-06-30T01:02:29.212Z"
 }
 ```
+
+<h4 id="handling-legacy-declines">Handling Declines</h4>
+
+If the card is declined, the payment `status` is `declined`. See [Declines](/api/declines) for every `decline_code` value and what to do.
 
   </TabItem>
 </Tabs>
