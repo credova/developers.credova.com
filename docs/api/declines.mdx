@@ -175,7 +175,7 @@ After a return that sets the bank account to `closed` or `invalid`, a new paymen
 
 ### Notifications of change
 
-A Notification of Change (NOC) is not a failure. The payment still succeeds, but the receiving bank tells you that a detail of the bank account is wrong. Update the stored detail before the next debit or payout.
+A Notification of Change (NOC) is not a failure. The receiving bank tells you that a detail of the bank account is wrong. The API does not show NOCs on succeeded payments yet. Today, `ach_correction_code` has a value only on a declined Payment Intent attempt.
 
 | `ach_correction_code` | Meaning |
 |---|---|
@@ -212,7 +212,7 @@ A payout can also be returned after it shows `succeeded`. This is rare. When it 
 - Retry a `soft` decline only after the cause can change. For example, wait a day after `insufficient_funds`, or ask the customer to correct the CVC.
 - Do not retry a `hard` decline on the same card. Ask for another payment method.
 - Card networks limit retries on a declined card, and can charge fees when you go over the limit. Follow `merchant_advice_code` when it is present.
-- A retry after these `hard` codes can cost a network fee: `closed_account`, `incorrect_number`, `lost_card`, `stolen_card`, `transaction_not_allowed` and `revocation_of_authorization`.
+- A retry after these `hard` codes can cost a network fee: `closed_account`, `lost_card`, `stolen_card`, `transaction_not_allowed` and `revocation_of_authorization`.
 - With Payment Intents, you can attach a new payment method and confirm the same intent again. See [Payment Intents](/concepts/payment-intents#payment-declines).
 
 **ACH returns**
