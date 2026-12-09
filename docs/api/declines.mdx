@@ -1,0 +1,230 @@
+---
+title: Declines
+toc_max_heading_level: 3
+---
+
+import { Alert } from "@site/src/components/shared/Alert";
+
+# Declines
+
+A payment, payout or refund can fail when you create it, or later when the bank returns it. This page lists every field that explains a failure, every value those fields can hold, and what to do next.
+
+## Where errors appear
+
+| Object | Failed status | Fields |
+|---|---|---|
+| [Payment Intent](/concepts/payment-intents) | `requires_confirmation` after a `soft` decline, `requires_payment_method` after a `hard` decline | `last_payment_error.code`, `last_payment_error.decline_code`, `last_payment_error.decline_category`, `last_payment_error.message`, `last_payment_error.network_response` |
+| Payment (`POST /payments`) | `declined` | `decline_code`, `declined_reason`, `network_response` |
+| Payment (`POST /payments`) blocked by Credova risk checks | `rejected` | `declined_reason` |
+| Payout | `declined` | `decline_code`, `declined_reason`, `network_response` |
+| Refund | `declined` | `decline_code`, `declined_reason`, `network_response` |
+
+Use `code`, `decline_code` and `network_response` in your code. Show `message` to your customer if you want to. `declined_reason` is free text for logs and support. Its format can change, so do not parse it.
+
+A Payment Intent that fails looks like this:
+
+```json showLineNumbers title="Declined Payment Intent"
+{
+  "id": "pmt_int_2xNjK7abcdefghij",
+  "status": "requires_confirmation",
+  "last_payment_error": {
+    "code": "card_declined",
+    "decline_code": "insufficient_funds",
+    "decline_category": "soft",
+    "message": "Your card has insufficient funds.",
+    "network_response": {
+      "ach_return_code": null,
+      "ach_return_description": null,
+      "ach_correction_code": null,
+      "iso_response_code": null,
+      "merchant_advice_code": null,
+      "issuer_message": "Insufficient funds"
+    }
+  },
+  ...
+}
+```
+
+A declined payment, payout or refund looks like this:
+
+```json showLineNumbers title="Declined ACH payment"
+{
+  "id": "pmt_2YKewBonG4tgk12MheY3PiHDy",
+  "status": "declined",
+  "decline_code": null,
+  "declined_reason": "R02 - Account Closed",
+  "network_response": {
+    "ach_return_code": "R02",
+    "ach_return_description": "Account Closed",
+    "ach_correction_code": null,
+    "iso_response_code": null,
+    "merchant_advice_code": null,
+    "issuer_message": null
+  },
+  ...
+}
+```
+
+## `code`
+
+`code` is the error type. It is present on every `last_payment_error`.
+
+| `code` | Meaning | What to do |
+|---|---|---|
+| `card_declined` | The card issuer or our risk checks declined the card. `decline_code` gives the reason. | See [`decline_code`](#decline_code). |
+| `ach_debit_declined` | The bank declined or returned the ACH debit. `network_response.ach_return_code` gives the reason. | See [ACH return codes](#ach-return-codes). |
+| `processing_error` | The payment network or issuer could not process the request. | Retry the same intent after a short delay. |
+| `api_connection_error` | Credova could not reach the payment network. | Retry the same intent after a short delay. |
+| `api_error` | An unexpected error occurred on our side. | Retry once. If the error continues, contact [support](/support). |
+
+## `decline_code`
+
+`decline_code` is the reason for a card decline. It is `null` for bank account payments.
+
+`decline_category` tells you if a retry can succeed:
+
+- `soft`: the decline can clear. Retry later, or ask the customer to fix the detail. A Payment Intent keeps the payment method and stays in `requires_confirmation`.
+- `hard`: the same card will fail again. Ask for another payment method, or stop. A Payment Intent removes the payment method and moves to `requires_payment_method`.
+
+| `decline_code` | Meaning | Category | What to do |
+|---|---|---|---|
+| `insufficient_funds` | The card does not have enough funds or credit. | `soft` | Retry later, or ask for another card. |
+| `amount_limit_exceeded` | The amount is over a limit the issuer set for the card. | `soft` | Use a lower amount, or retry later. |
+| `withdrawal_count_limit_exceeded` | The card is over the number of transactions the issuer allows in a period. | `soft` | Retry later. |
+| `do_not_honor` | The issuer declined and gave no reason. | `hard` | Ask for another card. |
+| `generic_decline` | The card was declined and no specific reason is available. | `hard` | Ask for another card. |
+| `call_issuer` | The issuer wants the cardholder to contact them. | `hard` | Ask the customer to call their bank, or use another card. |
+| `fraud` | The issuer suspects fraud, or Credova risk checks blocked the payment. | `hard` | Do not retry. |
+| `lost_card` | The card is reported lost. | `hard` | Do not retry. |
+| `stolen_card` | The card is reported stolen. | `hard` | Do not retry. |
+| `pickup_card` | The issuer asks to keep the card, for example because it is lost or stolen. | `hard` | Do not retry. |
+| `closed_account` | The card account is closed. | `hard` | Ask for another card. |
+| `restricted_card` | The card cannot be used, for example because it is not active. | `hard` | Ask for another card. |
+| `transaction_not_allowed` | The card does not allow this type of transaction. | `hard` | Ask for another card. |
+| `incorrect_number` | The card number is not valid. | `soft` | Ask the customer to correct the card number. |
+| `expired` | The card is expired, or the expiration date is wrong. | `soft` | Ask for the correct date, or another card. |
+| `incorrect_cvc` | The CVC is wrong. | `soft` | Ask the customer to correct the CVC. |
+| `incorrect_address` | The billing address does not match the card. | `soft` | Ask the customer to correct the billing address. |
+| `authentication_required` | The issuer requires cardholder authentication. | `soft` | Retry with [3D Secure](/concepts/3d-secure). |
+| `revocation_of_authorization` | The cardholder told the issuer to stop this recurring charge. | `hard` | Stop recurring charges on this card. |
+| `invalid_amount` | The amount is not valid for this card. | `soft` | Correct the amount. |
+| `duplicate_transaction` | The issuer found a transaction with the same details. | `hard` | Check for the original payment before you retry. |
+| `incorrect_pin` | The PIN is wrong, or the PIN tries are used up. | `hard` | Ask for another card. |
+| `issuer_unavailable` | The issuer or card network did not answer. Comes with `code: processing_error`. | `soft` | Retry after a short delay. |
+
+<Alert type="warning">We add new `decline_code` values over time. Your integration must accept a value that is not on this list. Use `decline_category` to decide how to handle an unknown value.</Alert>
+
+`message` is a short text that you can show to your customer. The text can change, so do not use it in your code.
+
+## `network_response`
+
+`network_response` holds the codes that the card network or the ACH network sent. These codes follow network standards. Each field is `null` when the network did not send it.
+
+For card payments, `issuer_message` is usually the only field with a value. The other fields are almost always `null`.
+
+| Field | Format | Description |
+|---|---|---|
+| `ach_return_code` | `R01` to `R85` | The NACHA return code. See [ACH return codes](#ach-return-codes). |
+| `ach_return_description` | Text | The NACHA name of the return code. |
+| `ach_correction_code` | `C01` to `C13` | A NACHA Notification of Change. See [Notifications of change](#notifications-of-change). |
+| `iso_response_code` | Two characters, for example `05` or `51` | The ISO 8583 response code from the issuer. Usually `null` for card payments. |
+| `merchant_advice_code` | Two digits | The Mastercard Merchant Advice Code. See [Merchant advice codes](#merchant-advice-codes). |
+| `issuer_message` | Text | Free text from the issuer. It has no fixed format. Use it for support, not in your code. It is empty when Credova risk checks block the payment. |
+
+### Merchant advice codes
+
+| `merchant_advice_code` | Meaning | What to do |
+|---|---|---|
+| `01` | New account information is available. | Ask the customer to update the card. |
+| `02` | Try again later. | Retry after 72 hours or more. |
+| `03` | Do not try again. | Stop retries on this card. |
+| `21` | The cardholder canceled the recurring payment. | Stop recurring charges on this card. |
+
+## ACH return codes
+
+The receiving bank can return an ACH payment or payout. The return code tells you why. Credova puts it in `network_response.ach_return_code`, and also in `declined_reason` as `R02 - Account Closed`.
+
+The return window is the time the receiving bank has to send the return, counted from the settlement date. A return can arrive after the payment shows `succeeded`. See [Late returns](#late-returns).
+
+| Code | NACHA description | Return window | Bank account `status` | What to do |
+|---|---|---|---|---|
+| `R01` | Insufficient Funds | 2 banking days | No change | You can retry. See [Retry guidance](#retry-guidance). |
+| `R02` | Account Closed | 2 banking days | `closed` | Collect a new bank account. |
+| `R03` | No Account/Unable to Locate Account | 2 banking days | `invalid` | Collect a new bank account. |
+| `R04` | Invalid Account Number Structure | 2 banking days | `invalid` | Collect a new bank account. |
+| `R05` | Unauthorized Debit to Consumer Account Using Corporate SEC Code | 60 calendar days | No change | Do not retry. Get a new authorization. |
+| `R06` | Returned per ODFI's Request | Not fixed | No change | Contact [support](/support). |
+| `R07` | Authorization Revoked by Customer | 60 calendar days | `closed` | Stop debits. Get a new authorization before you debit again. |
+| `R08` | Payment Stopped | 2 banking days | No change | Contact the customer before you retry. |
+| `R09` | Uncollected Funds | 2 banking days | No change | You can retry. See [Retry guidance](#retry-guidance). |
+| `R10` | Customer Advises Originator is Not Known to Receiver and/or Originator is Not Authorized by Receiver to Debit Receiver's Account | 60 calendar days | `invalid` | Do not retry. Contact the customer. |
+| `R11` | Customer Advises Entry Not in Accordance with the Terms of the Authorization | 60 calendar days | `invalid` | Correct the error, and get a new authorization if needed. |
+| `R12` | Account Sold to Another DFI | 2 banking days | No change | Collect a new bank account. |
+| `R13` | Invalid ACH Routing Number | 2 banking days | `invalid` | Collect a new bank account. |
+| `R14` | Representative Payee Deceased or Unable to Continue in that Capacity | 2 banking days | `closed` | Stop debits and credits to this account. |
+| `R15` | Beneficiary or Account Holder (Other Than a Representative Payee) Deceased | 2 banking days | `closed` | Stop debits and credits to this account. |
+| `R16` | Account Frozen/Entry Returned per OFAC Instruction | 2 banking days | `closed` | Do not retry. |
+| `R17` | File Record Edit Criteria | 2 banking days | No change | Check the bank account details. |
+| `R20` | Non-Transaction Account | 2 banking days | `invalid` | Collect a different bank account. |
+| `R23` | Credit Entry Refused by Receiver | 2 banking days | No change | Payouts only. Contact the recipient. |
+| `R24` | Duplicate Entry | 2 banking days | No change | Check for the original payment. |
+| `R29` | Corporate Customer Advises Not Authorized | 2 banking days | No change | Do not retry. Contact the customer. |
+| `R31` | Permissible Return Entry (CCD and CTX only) | Not fixed | No change | Contact the customer before you retry. |
+
+After a return that sets the bank account to `closed` or `invalid`, a new payment or payout with that bank account returns `400`. See [Bank Accounts](/concepts/bank-accounts#statuses).
+
+### Notifications of change
+
+A Notification of Change (NOC) is not a failure. The receiving bank tells you that a detail of the bank account is wrong. The API does not show NOCs on succeeded payments yet. Update the stored detail before the next debit or payout. Today, `ach_correction_code` has a value only on a declined Payment Intent attempt.
+
+| `ach_correction_code` | Meaning |
+|---|---|
+| `C01` | Incorrect account number |
+| `C02` | Incorrect routing number |
+| `C03` | Incorrect routing number and account number |
+| `C05` | Incorrect transaction code (checking or savings) |
+| `C06` | Incorrect account number and transaction code |
+| `C07` | Incorrect routing number, account number and transaction code |
+
+## Late returns
+
+An ACH payment can show `succeeded` and then be returned. Most returns arrive within 2 banking days of settlement. Unauthorized returns (`R05`, `R07`, `R10`, `R11`) can arrive up to 60 calendar days after settlement.
+
+When a payment (`POST /payments`) is returned after `succeeded`:
+
+1. The same payment moves from `succeeded` to `declined`. Credova does not create a new object.
+2. `network_response.ach_return_code` and `declined_reason` hold the return code.
+3. Credova sends a [`payment:update` webhook](/concepts/webhooks) with the full payment in `entity`. There is no separate return event.
+4. The bank account `status` can change to `closed` or `invalid`. See [ACH return codes](#ach-return-codes).
+
+Plan for this in your integration:
+
+- Do not treat `succeeded` as final for ACH until the return window ends.
+- Handle a `payment:update` webhook that moves a payment from `succeeded` to `declined`.
+- Reverse whatever you released for the payment, for example goods, credit or a balance.
+
+A payout can also be returned after it shows `succeeded`. This is rare. When it happens, the payout leaves `succeeded` and Credova sends a [`payout:update` webhook](/concepts/webhooks). Do not expect a return code on a payout that was returned after `succeeded`.
+
+## Retry guidance
+
+**Card declines**
+
+- Retry a `soft` decline only after the cause can change. For example, wait a day after `insufficient_funds`, or ask the customer to correct the CVC.
+- Do not retry a `hard` decline on the same card. Ask for another payment method.
+- Card networks limit retries on a declined card, and can charge fees when you go over the limit. Follow `merchant_advice_code` when it is present.
+- A retry after these `hard` codes can cost a network fee: `closed_account`, `lost_card`, `stolen_card`, `transaction_not_allowed` and `revocation_of_authorization`.
+- With Payment Intents, you can attach a new payment method and confirm the same intent again. See [Payment Intents](/concepts/payment-intents#payment-declines).
+
+**ACH returns**
+
+- After `R01` or `R09`, NACHA lets you send the same debit again up to 2 more times, within 180 days of the original settlement date.
+- After an unauthorized return (`R05`, `R07`, `R10`, `R29`), do not debit the account again until the customer gives a new authorization.
+- After a return that closes or invalidates the bank account, collect a new bank account.
+
+## Card verification results
+
+A card check can fail while the payment succeeds, for example a wrong postal code or CVC. These results are not declines. See [Verify Cards](/guides/payments/verify-cards) for `verification.result`, `avs_code` and `cvv2_reply`.
+
+## Test declines
+
+Use the test cards in [Testing](/guides/testing) to get card declines in the `Test` environment. Test bank accounts return a `declined_reason` text but no ACH return code.

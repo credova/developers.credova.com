@@ -161,6 +161,10 @@ const sidebars: SidebarsConfig = {
       type: "doc",
     },
     {
+      id: "api/declines",
+      type: "doc",
+    },
+    {
       id: "api/ip-addresses",
       type: "doc",
     },

@@ -348,12 +348,15 @@ A `declined` or `rejected` status means the issuer refused the authorization its
   "verification": {
     "type": "add_card"
   },
-  "decline_reason": "do_not_honor",
+  "decline_code": "do_not_honor",
+  "declined_reason": "Do not honor",
   ...
 }
 ```
 
 Tell the customer that you could not verify the card, and ask for another payment method.
+
+See [Declines](/api/declines) for every `decline_code` value.
 
 Handle the two outcomes separately:
 

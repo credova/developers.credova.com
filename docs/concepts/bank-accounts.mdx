@@ -13,4 +13,4 @@ Credova uses a `status` field on every bank account to specify whether it can cu
 | `invalid`  | The bank account's details are no longer valid.                               |
 | `closed`   | The bank account has been closed and can no longer send or receive funds.      |
 
-When a payment or payout to a bank account is declined, the linked bank account's `status` may automatically update depending on the decline. Check the bank account's `status` after the decline before retrying to use the same bank account.
+When a payment or payout to a bank account is declined, the linked bank account's `status` may automatically update depending on the decline. Check the bank account's `status` after the decline before retrying to use the same bank account. See [ACH return codes](/api/declines#ach-return-codes) for the codes that change the `status`.

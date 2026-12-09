@@ -273,6 +273,8 @@ If the bank rejects the debit, the payment moves to `declined`. The `declined_re
 }
 ```
 
+A payment can also be returned after it reaches `succeeded`. See [Declines](/api/declines#late-returns) for return codes and late returns.
+
 Some return codes also change the bank account's `status` to `closed` or `invalid`. A new payment with that bank account returns a 400 with
 `bank account has 'closed' status.` See [Bank Accounts](/concepts/bank-accounts#statuses), and collect a new bank account from the customer.
 
