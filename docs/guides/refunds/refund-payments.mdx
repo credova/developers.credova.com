@@ -120,6 +120,32 @@ Given the above examples, you should see a payment result similar to:
 
 <Alert>The total you can refund cannot exceed the original amount of the payment.</Alert>
 
+## Declined Refunds
+
+The card issuer can decline a refund. For example, the issuer declines a refund when the card is reported lost or stolen. A declined refund is not an HTTP error. The API returns `201 Created` with the refund in `declined` status, so check `status` on every refund response.
+
+```json showLineNumbers title="Declined Refund"
+{
+  "id": "rfd_2YKewBonG4tgk12MheY3PiHDy",
+  "account_id": "acc_B518niGwGYKzig6vtrRVZGGGV",
+  "environment": "production",
+  "status": "declined",
+  "transaction_id": "trx_95rvMJvAVeG68W4NtLdfkN3LG",
+  "payment_id": "pmt_2YKewBonG4tgk12MheY3PiHDy",
+  "amount": 1000,
+  "currency": "USD",
+  "reason": "Customer returned the item",
+  "decline_code": "lost_card",
+  "declined_reason": "lost-or-stolen",
+  "network_response": null,
+  ...
+}
+```
+
+Use `decline_code` in your code. `declined_reason` is free text for logs and support, and its format can change. See [Declines](/api/declines#decline_code) for every `decline_code` value.
+
+When a refund is declined, no money goes back to the customer. The payment keeps its status, and `amount_refunded` does not change. Do not retry the refund after a `hard` decline such as `lost_card` or `stolen_card`. Refund the customer another way, for example to a new card.
+
 ## Payment Cancellation
 
 Credova will attempt to cancel a payment first if it has not been settled and the refund amount matches the payment amount. In that situation, a succeeded refund will still be created, but the associated payment will be cancelled.
